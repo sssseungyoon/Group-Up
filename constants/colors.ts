@@ -1,0 +1,16 @@
+export const Colors = {
+  primary: '#4A90D9',
+  primaryDark: '#3A7BC8',
+  secondary: '#F5A623',
+  background: '#FFFFFF',
+  surface: '#F8F9FA',
+  text: '#1A1A2E',
+  textSecondary: '#6B7280',
+  textLight: '#9CA3AF',
+  border: '#E5E7EB',
+  error: '#EF4444',
+  success: '#22C55E',
+  white: '#FFFFFF',
+  black: '#000000',
+  overlay: 'rgba(0, 0, 0, 0.5)',
+} as const;
