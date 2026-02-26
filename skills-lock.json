@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "mapbox-style-patterns": {
+      "source": "mapbox/mapbox-agent-skills",
+      "sourceType": "github",
+      "computedHash": "88f9d0525d694baa9bea9af6f6f1d2de2de4c3dc962ece5af34c4aa0d8c4f2e9"
+    }
+  }
+}

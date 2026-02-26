@@ -28,6 +28,7 @@ export async function createBroadcast(data: CreateBroadcastData): Promise<string
     groupName: data.groupName,
     memberCount: data.memberCount,
     createdBy: data.createdBy,
+    creatorPhotoUrl: data.creatorPhotoUrl ?? '',
     location: data.location,
     activity: data.activity,
     expiresAt,
@@ -44,11 +45,7 @@ export function subscribeToActiveBroadcasts(
   onData: (broadcasts: Broadcast[]) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
-  const q = query(
-    collection(db, BROADCASTS_COLLECTION),
-    where('expiresAt', '>', Date.now()),
-  );
-  return onSnapshot(q, (snapshot) => {
+  return onSnapshot(collection(db, BROADCASTS_COLLECTION), (snapshot) => {
     const now = Date.now();
     const broadcasts = snapshot.docs
       .map((d) => ({ id: d.id, ...d.data() } as Broadcast))
@@ -65,7 +62,6 @@ export function subscribeToGroupBroadcast(
   const q = query(
     collection(db, BROADCASTS_COLLECTION),
     where('groupId', '==', groupId),
-    where('expiresAt', '>', Date.now()),
   );
   return onSnapshot(q, (snapshot) => {
     const now = Date.now();

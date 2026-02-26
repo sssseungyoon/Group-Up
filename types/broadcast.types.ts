@@ -4,6 +4,7 @@ export interface Broadcast {
   groupName: string;
   memberCount: number;
   createdBy: string;
+  creatorPhotoUrl?: string;
   location: {
     latitude: number;
     longitude: number;
@@ -33,6 +34,7 @@ export interface CreateBroadcastData {
   groupName: string;
   memberCount: number;
   createdBy: string;
+  creatorPhotoUrl?: string;
   location: {
     latitude: number;
     longitude: number;

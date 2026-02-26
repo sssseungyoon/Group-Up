@@ -21,6 +21,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     edgeToEdgeEnabled: true,
+    package: 'com.seungyoon7744.GroupUp',
   },
   web: {
     output: 'static',

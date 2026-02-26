@@ -11,7 +11,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/colors';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import type { Group } from '@/types/group.types';
 
 interface CreateBroadcastModalProps {
@@ -20,6 +19,37 @@ interface CreateBroadcastModalProps {
   onClose: () => void;
   onSubmit: (groupId: string, activity: string, durationMinutes: number) => Promise<void>;
 }
+
+const CATEGORIES: { label: string; emoji: string }[] = [
+  // Sports
+  { label: 'Basketball', emoji: '🏀' },
+  { label: 'Soccer', emoji: '⚽' },
+  { label: 'Tennis', emoji: '🎾' },
+  { label: 'Volleyball', emoji: '🏐' },
+  { label: 'Baseball', emoji: '⚾' },
+  { label: 'Golf', emoji: '⛳' },
+  { label: 'Swimming', emoji: '🏊' },
+  { label: 'Cycling', emoji: '🚴' },
+  // Active / Outdoors
+  { label: 'Hiking', emoji: '🥾' },
+  { label: 'Running', emoji: '🏃' },
+  { label: 'Gym', emoji: '💪' },
+  { label: 'Climbing', emoji: '🧗' },
+  { label: 'Skiing', emoji: '⛷️' },
+  { label: 'Beach', emoji: '🏖️' },
+  // Food & Social
+  { label: 'Coffee', emoji: '☕' },
+  { label: 'Food', emoji: '🍔' },
+  { label: 'Drinks', emoji: '🍻' },
+  { label: 'Picnic', emoji: '🧺' },
+  // Entertainment
+  { label: 'Gaming', emoji: '🎮' },
+  { label: 'Music', emoji: '🎵' },
+  { label: 'Movies', emoji: '🎬' },
+  { label: 'Karaoke', emoji: '🎤' },
+  { label: 'Art', emoji: '🎨' },
+  { label: 'Study', emoji: '📚' },
+];
 
 const DURATION_OPTIONS = [
   { label: '30 min', value: 30 },
@@ -50,14 +80,13 @@ export default function CreateBroadcastModal({
       Alert.alert('Error', 'Please select a group.');
       return;
     }
-    if (!activity.trim()) {
-      Alert.alert('Error', 'Please enter an activity.');
+    if (!activity) {
+      Alert.alert('Error', 'Please select an activity.');
       return;
     }
-
     setLoading(true);
     try {
-      await onSubmit(selectedGroupId, activity.trim(), duration);
+      await onSubmit(selectedGroupId, activity, duration);
       handleClose();
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : 'Failed to create broadcast';
@@ -79,44 +108,64 @@ export default function CreateBroadcastModal({
           </View>
 
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {groups.length > 1 && (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Select Group</Text>
-                {groups.map((group) => (
-                  <TouchableOpacity
-                    key={group.id}
-                    style={[
-                      styles.groupOption,
-                      selectedGroupId === group.id && styles.groupOptionSelected,
-                    ]}
-                    onPress={() => setSelectedGroupId(group.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.groupOptionText,
-                        selectedGroupId === group.id && styles.groupOptionTextSelected,
-                      ]}
-                    >
-                      {group.name}
-                    </Text>
-                    <Text style={styles.groupOptionMeta}>
-                      {group.memberIds.length} {group.memberIds.length === 1 ? 'member' : 'members'}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
+            {/* Group selection */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>What are you doing?</Text>
-              <Input
-                placeholder="e.g. Playing basketball at the park"
-                value={activity}
-                onChangeText={setActivity}
-                maxLength={100}
-              />
+              <Text style={styles.sectionTitle}>Select Group</Text>
+              {groups.map((group) => (
+                <TouchableOpacity
+                  key={group.id}
+                  style={[
+                    styles.groupOption,
+                    selectedGroupId === group.id && styles.groupOptionSelected,
+                  ]}
+                  onPress={() => setSelectedGroupId(group.id)}
+                >
+                  <Text
+                    style={[
+                      styles.groupOptionText,
+                      selectedGroupId === group.id && styles.groupOptionTextSelected,
+                    ]}
+                  >
+                    {group.name}
+                  </Text>
+                  <Text style={styles.groupOptionMeta}>
+                    {group.memberIds.length}{' '}
+                    {group.memberIds.length === 1 ? 'member' : 'members'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
+            {/* Activity category grid */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>What are you doing?</Text>
+              <View style={styles.categoryGrid}>
+                {CATEGORIES.map((cat) => {
+                  const selected = activity === cat.label;
+                  return (
+                    <TouchableOpacity
+                      key={cat.label}
+                      style={[styles.categoryTile, selected && styles.categoryTileSelected]}
+                      onPress={() => setActivity(cat.label)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.categoryEmoji}>{cat.emoji}</Text>
+                      <Text
+                        style={[
+                          styles.categoryLabel,
+                          selected && styles.categoryLabelSelected,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {cat.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Duration */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Duration</Text>
               <View style={styles.durationRow}>
@@ -141,10 +190,6 @@ export default function CreateBroadcastModal({
                 ))}
               </View>
             </View>
-
-            <Text style={styles.hint}>
-              Tap the map to drop a pin for your location before broadcasting.
-            </Text>
           </ScrollView>
 
           <Button
@@ -172,7 +217,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 36,
-    maxHeight: '80%',
+    maxHeight: '85%',
   },
   header: {
     flexDirection: 'row',
@@ -196,6 +241,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.textSecondary,
     marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   groupOption: {
     flexDirection: 'row',
@@ -223,6 +270,39 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.textSecondary,
   },
+  categoryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  categoryTile: {
+    width: '31%',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+  },
+  categoryTileSelected: {
+    borderColor: Colors.primary,
+    backgroundColor: '#EBF4FF',
+  },
+  categoryEmoji: {
+    fontSize: 26,
+    marginBottom: 4,
+  },
+  categoryLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
+  categoryLabelSelected: {
+    color: Colors.primary,
+    fontWeight: '600',
+  },
   durationRow: {
     flexDirection: 'row',
     gap: 8,
@@ -246,12 +326,6 @@ const styles = StyleSheet.create({
   },
   durationTextSelected: {
     color: Colors.primary,
-  },
-  hint: {
-    fontSize: 13,
-    color: Colors.textLight,
-    textAlign: 'center',
-    marginBottom: 8,
   },
   submitButton: {
     marginTop: 8,

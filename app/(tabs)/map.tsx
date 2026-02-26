@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -16,14 +16,14 @@ import { useGroups } from '@/hooks/useGroups';
 import { useLocation } from '@/hooks/useLocation';
 import { useBroadcasts } from '@/hooks/useBroadcasts';
 import { useJoinRequests } from '@/hooks/useJoinRequests';
-import { useGroupBroadcast } from '@/hooks/useGroupBroadcast';
 import {
   createBroadcast,
   deleteBroadcast,
   createJoinRequest,
   respondToJoinRequest,
 } from '@/services/broadcast.service';
-import BroadcastMarker from '@/components/map/BroadcastMarker';
+import { getUserProfile } from '@/services/user.service';
+import BroadcastLayer from '@/components/map/BroadcastLayer';
 import BroadcastPreview from '@/components/map/BroadcastPreview';
 import CreateBroadcastModal from '@/components/map/CreateBroadcastModal';
 import JoinRequestModal from '@/components/map/JoinRequestModal';
@@ -43,21 +43,39 @@ export default function MapScreen() {
   const groupIds = useMemo(() => groups.map((g) => g.id), [groups]);
   const { requests } = useJoinRequests(groupIds);
 
-  // Find the first group that has an active broadcast
-  const activeGroupId = useMemo(() => {
+  // Find the broadcast belonging to one of the user's own groups
+  const activeBroadcast = useMemo(() => {
     for (const g of groups) {
-      if (broadcasts.some((b) => b.groupId === g.id)) return g.id;
+      const b = broadcasts.find((broadcast) => broadcast.groupId === g.id);
+      if (b) return b;
     }
-    return groups[0]?.id;
+    return null;
   }, [groups, broadcasts]);
 
-  const { broadcast: activeBroadcast } = useGroupBroadcast(activeGroupId);
+  const cameraRef = useRef<Camera>(null);
 
+  const handleRecenter = useCallback(() => {
+    if (!location) return;
+    cameraRef.current?.setCamera({
+      centerCoordinate: [location.longitude, location.latitude],
+      zoomLevel: 14,
+      animationDuration: 500,
+    });
+  }, [location]);
+
+  const handleFlyToBroadcast = useCallback((broadcast: Broadcast) => {
+    cameraRef.current?.setCamera({
+      centerCoordinate: [broadcast.location.longitude, broadcast.location.latitude],
+      zoomLevel: 16,
+      animationDuration: 600,
+    });
+  }, []);
+
+  const [mapLoaded, setMapLoaded] = useState(false);
   const [selectedBroadcast, setSelectedBroadcast] = useState<Broadcast | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showJoinRequestModal, setShowJoinRequestModal] = useState(false);
   const [showRequestsModal, setShowRequestsModal] = useState(false);
-  const [pinLocation, setPinLocation] = useState<{ latitude: number; longitude: number } | null>(null);
 
   // Auto-expire: re-render periodically to update time displays
   const [, setTick] = useState(0);
@@ -68,23 +86,14 @@ export default function MapScreen() {
 
   const ownGroupIds = useMemo(() => new Set(groupIds), [groupIds]);
 
-  const handleMarkerPress = useCallback((broadcast: Broadcast) => {
-    setSelectedBroadcast(broadcast);
-  }, []);
-
-  const handleMapPress = useCallback((feature: GeoJSON.Feature) => {
-    // Close preview if open
+  const handleMapPress = useCallback(() => {
     setSelectedBroadcast(null);
-
-    // If create modal is about to open, capture pin location
-    const coords = (feature.geometry as GeoJSON.Point).coordinates;
-    setPinLocation({ latitude: coords[1], longitude: coords[0] });
   }, []);
 
   const handleCreateBroadcast = useCallback(
     async (groupId: string, activity: string, durationMinutes: number) => {
-      if (!pinLocation && !location) {
-        Alert.alert('No location', 'Tap the map to drop a pin or enable location services.');
+      if (!location) {
+        Alert.alert('No location', 'Enable location services to start broadcasting.');
         return;
       }
       if (!user) return;
@@ -99,17 +108,19 @@ export default function MapScreen() {
         return;
       }
 
+      const userProfile = await getUserProfile(user.uid);
       await createBroadcast({
         groupId,
         groupName: group.name,
         memberCount: group.memberIds.length,
         createdBy: user.uid,
-        location: pinLocation ?? location!,
+        creatorPhotoUrl: userProfile?.profilePictureUrl ?? '',
+        location,
         activity,
         durationMinutes,
       });
     },
-    [pinLocation, location, user, groups, broadcasts],
+    [location, user, groups, broadcasts],
   );
 
   const handleSendJoinRequest = useCallback(
@@ -174,8 +185,10 @@ export default function MapScreen() {
         style={styles.map}
         styleURL="mapbox://styles/mapbox/streets-v12"
         onPress={handleMapPress}
+        onDidFinishLoadingMap={() => setMapLoaded(true)}
       >
         <Camera
+          ref={cameraRef}
           defaultSettings={{
             centerCoordinate: location
               ? [location.longitude, location.latitude]
@@ -183,11 +196,14 @@ export default function MapScreen() {
             zoomLevel: location ? 14 : 3,
           }}
         />
-        <LocationPuck puckBearingEnabled puckBearing="heading" />
+        {!activeBroadcast && <LocationPuck puckBearingEnabled puckBearing="heading" />}
 
-        {broadcasts.map((b) => (
-          <BroadcastMarker key={b.id} broadcast={b} onPress={handleMarkerPress} />
-        ))}
+        {mapLoaded && (
+          <BroadcastLayer
+            broadcasts={broadcasts}
+            onPress={setSelectedBroadcast}
+          />
+        )}
       </MapView>
 
       {/* Active broadcast banner */}
@@ -197,6 +213,7 @@ export default function MapScreen() {
           pendingRequestCount={pendingRequestCount}
           onViewRequests={() => setShowRequestsModal(true)}
           onStop={handleStopBroadcast}
+          onPress={() => handleFlyToBroadcast(activeBroadcast)}
         />
       )}
 
@@ -218,6 +235,17 @@ export default function MapScreen() {
           activeOpacity={0.8}
         >
           <Ionicons name="megaphone" size={24} color={Colors.white} />
+        </TouchableOpacity>
+      )}
+
+      {/* Recenter button */}
+      {location && (
+        <TouchableOpacity
+          style={styles.recenterButton}
+          onPress={handleRecenter}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="locate" size={22} color={Colors.primary} />
         </TouchableOpacity>
       )}
 
@@ -279,6 +307,22 @@ const styles = StyleSheet.create({
   },
   map: {
     flex: 1,
+  },
+  recenterButton: {
+    position: 'absolute',
+    bottom: 168,
+    right: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.white,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: Colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
   },
   fab: {
     position: 'absolute',

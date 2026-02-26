@@ -8,6 +8,7 @@ interface ActiveBroadcastBannerProps {
   pendingRequestCount: number;
   onViewRequests: () => void;
   onStop: () => void;
+  onPress: () => void;
 }
 
 function formatTimeRemaining(expiresAt: number): string {
@@ -25,9 +26,10 @@ export default function ActiveBroadcastBanner({
   pendingRequestCount,
   onViewRequests,
   onStop,
+  onPress,
 }: ActiveBroadcastBannerProps) {
   return (
-    <View style={styles.container}>
+    <TouchableOpacity style={styles.container} onPress={onPress} activeOpacity={0.9}>
       <View style={styles.content}>
         <View style={styles.left}>
           <Ionicons name="radio" size={18} color={Colors.white} />
@@ -50,7 +52,7 @@ export default function ActiveBroadcastBanner({
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
